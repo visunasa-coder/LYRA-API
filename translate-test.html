@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>LYRA Meeting Translator</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h1>🌍 LYRA Live Meeting Translator</h1>
+
+    <label>Meeting ID:</label><br>
+    <input id="meetingId" value="demo-meeting-1"><br><br>
+
+    <label>Speaker Name:</label><br>
+    <input id="speakerName" value="Vishal"><br><br>
+
+    <label>Listener Languages:</label><br>
+    <label><input type="checkbox" value="English" checked> English</label>
+    <label><input type="checkbox" value="Hindi" checked> Hindi</label>
+    <label><input type="checkbox" value="Tamil"> Tamil</label>
+    <label><input type="checkbox" value="Telugu"> Telugu</label>
+    <label><input type="checkbox" value="Malayalam"> Malayalam</label>
+
+    <br><br>
+
+    <textarea id="originalText" rows="5" cols="80">வணக்கம் நான் விஷால் பேசுகிறேன்</textarea>
+
+    <br><br>
+
+    <button onclick="startMic()">🎤 Speak & Auto Translate</button>
+    <button onclick="translateGroup()">🌐 Translate Group</button>
+    <button onclick="clearOutput()">Clear</button>
+
+    <h3>Status</h3>
+    <p id="status">Waiting...</p>
+
+    <h3>Original</h3>
+    <p id="originalOutput">Waiting...</p>
+
+    <h3>Translations</h3>
+    <div id="translations"></div>
+
+<script>
+async function translateGroup() {
+    const text = document.getElementById("originalText").value.trim();
+    const speaker = document.getElementById("speakerName").value || "Unknown Speaker";
+    const meetingId = document.getElementById("meetingId").value || "default-meeting";
+    const status = document.getElementById("status");
+    const translations = document.getElementById("translations");
+
+    const selectedLanguages = Array.from(
+        document.querySelectorAll("input[type='checkbox']:checked")
+    ).map(cb => cb.value);
+
+    if (!text) {
+        status.innerText = "Please enter or speak text.";
+        return;
+    }
+
+    translations.innerHTML = "";
+    document.getElementById("originalOutput").innerText = speaker + ": " + text;
+    status.innerText = "Translating for group...";
+
+    for (const language of selectedLanguages) {
+        try {
+            const response = await fetch("http://127.0.0.1:8020/translate/meeting", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    text: text,
+                    source_lang: "auto",
+                    target_lang: language,
+                    speaker: speaker,
+                    meeting_id: meetingId
+                })
+            });
+
+            const data = await response.json();
+
+            const box = document.createElement("div");
+            box.style.border = "1px solid #aaa";
+            box.style.padding = "10px";
+            box.style.margin = "10px 0";
+
+            box.innerHTML = `
+                <b>${language}</b><br>
+                ${data.translated}
+                <br><button onclick="speak('${escapeText(data.translated)}', '${language}')">🔊 Speak</button>
+            `;
+
+            translations.appendChild(box);
+
+            if (language === selectedLanguages[0]) {
+                speak(data.translated, language);
+            }
+
+        } catch (error) {
+            translations.innerHTML += `<p>Error translating to ${language}</p>`;
+        }
+    }
+
+    status.innerText = "Group translation completed.";
+}
+
+function startMic() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+        alert("Speech recognition not supported. Use Chrome or Edge.");
+        return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = "en-IN";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = function () {
+        document.getElementById("status").innerText = "🎤 Listening...";
+    };
+
+    recognition.onresult = function (event) {
+        const spokenText = event.results[0][0].transcript;
+        document.getElementById("originalText").value = spokenText;
+        document.getElementById("status").innerText = "Speech captured. Translating...";
+        translateGroup();
+    };
+
+    recognition.onerror = function (event) {
+        document.getElementById("status").innerText = "Mic error: " + event.error;
+    };
+
+    recognition.start();
+}
+
+function speak(text, language) {
+    speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+
+    const voiceMap = {
+        "English": "en-US",
+        "Hindi": "hi-IN",
+        "Tamil": "ta-IN",
+        "Telugu": "te-IN",
+        "Malayalam": "ml-IN"
+    };
+
+    utterance.lang = voiceMap[language] || "en-US";
+    speechSynthesis.speak(utterance);
+}
+
+function escapeText(text) {
+    return text.replace(/'/g, "\\'").replace(/"/g, "&quot;");
+}
+
+function clearOutput() {
+    document.getElementById("status").innerText = "Waiting...";
+    document.getElementById("originalOutput").innerText = "Waiting...";
+    document.getElementById("translations").innerHTML = "";
+}
+</script>
+
+</body>
+</html>
