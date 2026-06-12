@@ -100,9 +100,15 @@ def _unprotect(data: bytes) -> bytes:
 
 
 class SecretStore:
-    def __init__(self, path: Path, description: str = "LYRA provider credential"):
+    def __init__(
+        self,
+        path: Path,
+        description: str = "LYRA provider credential",
+        environment_variable: str | None = None,
+    ):
         self.path = path
         self.description = description
+        self.environment_variable = environment_variable
         self._lock = threading.Lock()
         self._cached_mtime_ns: int | None = None
         self._cached_value: str | None = None
@@ -121,6 +127,9 @@ class SecretStore:
             with self._lock:
                 self._cached_mtime_ns = None
                 self._cached_value = None
+            if self.environment_variable:
+                value = os.getenv(self.environment_variable, "").strip()
+                return value or None
             return None
         with self._lock:
             if (

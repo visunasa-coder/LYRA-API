@@ -50,6 +50,7 @@ def create_app(
         gemini_secret_store = SecretStore(
             active_settings.gemini_secret_path,
             "LYRA Gemini provider API key",
+            environment_variable="GEMINI_API_KEY",
         )
         providers = ProviderRegistry(active_settings, gemini_secret_store)
         policy = PolicyEngine()
@@ -115,6 +116,7 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=active_settings.allowed_origins,
+        allow_origin_regex=r"https://.*\.vercel\.app",
         allow_credentials=False,
         allow_methods=["GET", "POST"],
         allow_headers=[

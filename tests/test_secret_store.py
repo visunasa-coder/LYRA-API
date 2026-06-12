@@ -25,3 +25,14 @@ def test_secret_store_ignores_chmod_failures(tmp_path, monkeypatch):
 
     assert store.get() == "AIzaSyExampleSecret123456789"
     assert path.exists()
+
+
+def test_secret_store_falls_back_to_environment(monkeypatch, tmp_path):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-environment-secret")
+    store = SecretStore(
+        tmp_path / "missing-secret.dpapi",
+        environment_variable="GEMINI_API_KEY",
+    )
+
+    assert store.configured()
+    assert store.get() == "test-environment-secret"
