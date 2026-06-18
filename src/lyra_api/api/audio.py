@@ -85,6 +85,11 @@ async def create_speech(
             "latency_ms": round((time.monotonic() - started) * 1_000),
         },
     )
+    request.app.state.metrics.observe(
+        "audio.speech_created",
+        (time.monotonic() - started) * 1_000,
+        ok=True,
+    )
     return Response(content=audio, media_type="audio/wav")
 
 
@@ -143,5 +148,9 @@ async def create_transcription(
             "latency_ms": round((time.monotonic() - started) * 1_000),
         },
     )
+    request.app.state.metrics.observe(
+        "audio.transcribed",
+        (time.monotonic() - started) * 1_000,
+        ok=True,
+    )
     return AudioTranscriptionResponse.model_validate(result)
-

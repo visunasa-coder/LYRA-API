@@ -16,6 +16,7 @@ class ProviderRequest:
 class ProviderResponse:
     content: str
     model: str
+    provider: str | None = None
     finish_reason: str = "stop"
     usage: Usage = field(default_factory=Usage)
 
@@ -29,4 +30,3 @@ class ModelProvider(Protocol):
     async def complete(self, request: ProviderRequest) -> ProviderResponse: ...
 
     async def close(self) -> None: ...
-

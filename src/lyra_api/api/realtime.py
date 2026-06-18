@@ -79,6 +79,11 @@ async def create_realtime_session(
             "latency_ms": round((time.monotonic() - started) * 1_000),
         },
     )
+    request.app.state.metrics.observe(
+        "realtime.session_created",
+        (time.monotonic() - started) * 1_000,
+        ok=True,
+    )
     return result
 
 

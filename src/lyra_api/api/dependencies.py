@@ -27,6 +27,13 @@ async def get_principal(
             detail="Rate limit exceeded.",
             headers={"Retry-After": "60"},
         )
+    session_limiter = getattr(request.app.state, "session_rate_limiter", None)
+    if session_limiter is not None and not session_limiter.allow(principal.key_id):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Session rate limit exceeded.",
+            headers={"Retry-After": "60"},
+        )
     return principal
 
 
@@ -47,4 +54,3 @@ def require_scopes(*required: str) -> Callable:
 
 def request_id(request: Request) -> str:
     return request.state.request_id
-

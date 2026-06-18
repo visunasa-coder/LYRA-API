@@ -149,6 +149,38 @@ class Database:
 
                 CREATE INDEX IF NOT EXISTS idx_messages_tenant_received
                 ON messages(tenant_id, received_at DESC);
+
+                CREATE TABLE IF NOT EXISTS translation_benchmarks (
+                    id TEXT PRIMARY KEY,
+                    tenant_id TEXT,
+                    provider TEXT NOT NULL,
+                    source_lang TEXT NOT NULL,
+                    target_lang TEXT NOT NULL,
+                    sample_name TEXT NOT NULL,
+                    latency_ms REAL NOT NULL,
+                    success INTEGER NOT NULL,
+                    error TEXT,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_translation_benchmarks_created
+                ON translation_benchmarks(created_at DESC);
+
+                CREATE TABLE IF NOT EXISTS meeting_transcripts (
+                    id TEXT PRIMARY KEY,
+                    meeting_id TEXT NOT NULL,
+                    speaker TEXT NOT NULL,
+                    source_lang TEXT NOT NULL,
+                    target_lang TEXT NOT NULL,
+                    original TEXT NOT NULL,
+                    translated TEXT NOT NULL,
+                    provider TEXT NOT NULL,
+                    timestamp TEXT NOT NULL,
+                    error TEXT
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_meeting_transcripts_meeting_time
+                ON meeting_transcripts(meeting_id, timestamp ASC);
                 """
             )
 
@@ -705,3 +737,245 @@ class Database:
             {**dict(row), "raw": json.loads(row["raw_json"])}
             for row in rows
         ]
+
+    def insert_translation_benchmark(
+        self,
+        *,
+        tenant_id: str | None,
+        provider: str,
+        source_lang: str,
+        target_lang: str,
+        sample_name: str,
+        latency_ms: float,
+        success: bool,
+        error: str | None = None,
+    ) -> dict[str, Any]:
+        benchmark_id = str(uuid4())
+        with self.connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO translation_benchmarks (
+                    id, tenant_id, provider, source_lang, target_lang,
+                    sample_name, latency_ms, success, error, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    benchmark_id,
+                    tenant_id,
+                    provider,
+                    source_lang,
+                    target_lang,
+                    sample_name,
+                    latency_ms,
+                    int(success),
+                    error,
+                    utc_now(),
+                ),
+            )
+        return {
+            "id": benchmark_id,
+            "tenant_id": tenant_id,
+            "provider": provider,
+            "source_lang": source_lang,
+            "target_lang": target_lang,
+            "sample_name": sample_name,
+            "latency_ms": latency_ms,
+            "success": success,
+            "error": error,
+        }
+
+    def insert_meeting_transcript(
+        self,
+        *,
+        meeting_id: str,
+        speaker: str,
+        source_lang: str,
+        target_lang: str,
+        original: str,
+        translated: str,
+        provider: str,
+        timestamp: str,
+        error: str | None,
+    ) -> dict[str, Any]:
+        event_id = str(uuid4())
+        with self.connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO meeting_transcripts (
+                    id, meeting_id, speaker, source_lang, target_lang,
+                    original, translated, provider, timestamp, error
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    event_id,
+                    meeting_id,
+                    speaker,
+                    source_lang,
+                    target_lang,
+                    original,
+                    translated,
+                    provider,
+                    timestamp,
+                    error,
+                ),
+            )
+        return {
+            "id": event_id,
+            "meeting_id": meeting_id,
+            "speaker": speaker,
+            "source_lang": source_lang,
+            "target_lang": target_lang,
+            "original": original,
+            "translated": translated,
+            "provider": provider,
+            "timestamp": timestamp,
+            "error": error,
+        }
+
+    def list_meeting_transcript(self, meeting_id: str) -> list[dict[str, Any]]:
+        with self.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, meeting_id, speaker, source_lang, target_lang,
+                       original, translated, provider, timestamp, error
+                FROM meeting_transcripts
+                WHERE meeting_id = ?
+                ORDER BY timestamp ASC, id ASC
+                """,
+                (meeting_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def delete_meeting_transcript(self, meeting_id: str) -> int:
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM meeting_transcripts WHERE meeting_id = ?",
+                (meeting_id,),
+            )
+        return cursor.rowcount
+
+    def benchmark_summary(self, limit: int = 100) -> dict[str, Any]:
+        with self.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT provider, source_lang, target_lang, sample_name,
+                       latency_ms, success, error, created_at
+                FROM translation_benchmarks
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        benchmarks = [dict(row) for row in rows]
+        if not benchmarks:
+            return {
+                "count": 0,
+                "average_latency_ms": 0,
+                "failure_rate": 0,
+                "providers": [],
+                "benchmarks": [],
+            }
+        total = len(benchmarks)
+        failures = sum(1 for item in benchmarks if not item["success"])
+        provider_groups: dict[str, list[float]] = {}
+        for item in benchmarks:
+            provider_groups.setdefault(item["provider"], []).append(
+                float(item["latency_ms"])
+            )
+        providers = [
+            {
+                "provider": provider,
+                "average_latency_ms": round(sum(values) / len(values), 2),
+                "runs": len(values),
+            }
+            for provider, values in sorted(provider_groups.items())
+        ]
+        return {
+            "count": total,
+            "average_latency_ms": round(
+                sum(item["latency_ms"] for item in benchmarks) / total,
+                2,
+            ),
+            "failure_rate": round(failures / total, 4),
+            "providers": providers,
+            "benchmarks": benchmarks,
+        }
+
+    def purge_older_than(self, *, cutoff_iso: str) -> dict[str, int]:
+        with self.connect() as connection:
+            result = {}
+            for table in (
+                "audit_events",
+                "automation_requests",
+                "messages",
+                "translation_benchmarks",
+            ):
+                cursor = connection.execute(
+                    f"DELETE FROM {table} WHERE created_at < ?",
+                    (cutoff_iso,),
+                )
+                result[table] = cursor.rowcount
+        return result
+
+    def export_tenant_data(self, tenant_id: str) -> dict[str, Any]:
+        with self.connect() as connection:
+            rows = {
+                "api_keys": [
+                    dict(row)
+                    for row in connection.execute(
+                        "SELECT id, name, key_prefix, scopes_json, created_at "
+                        "FROM api_keys WHERE tenant_id = ?",
+                        (tenant_id,),
+                    ).fetchall()
+                ],
+                "audit_events": [
+                    dict(row)
+                    for row in connection.execute(
+                        "SELECT * FROM audit_events WHERE tenant_id = ?",
+                        (tenant_id,),
+                    ).fetchall()
+                ],
+                "memories": [
+                    dict(row)
+                    for row in connection.execute(
+                        "SELECT * FROM memories WHERE tenant_id = ?",
+                        (tenant_id,),
+                    ).fetchall()
+                ],
+                "messages": [
+                    dict(row)
+                    for row in connection.execute(
+                        "SELECT * FROM messages WHERE tenant_id = ?",
+                        (tenant_id,),
+                    ).fetchall()
+                ],
+                "translation_benchmarks": [
+                    dict(row)
+                    for row in connection.execute(
+                        "SELECT * FROM translation_benchmarks WHERE tenant_id = ?",
+                        (tenant_id,),
+                    ).fetchall()
+                ],
+            }
+        return rows
+
+    def delete_tenant_data(self, tenant_id: str) -> dict[str, int]:
+        with self.connect() as connection:
+            counts = {}
+            for table in (
+                "api_keys",
+                "audit_events",
+                "knowledge_chunks",
+                "knowledge_documents",
+                "memories",
+                "automation_requests",
+                "messages",
+                "translation_benchmarks",
+            ):
+                cursor = connection.execute(
+                    f"DELETE FROM {table} WHERE tenant_id = ?",
+                    (tenant_id,),
+                )
+                counts[table] = cursor.rowcount
+            connection.execute("DELETE FROM tenants WHERE id = ?", (tenant_id,))
+        return counts

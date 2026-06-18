@@ -1,5 +1,6 @@
 from typing import Annotated
 
+import time
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 
@@ -15,6 +16,17 @@ from lyra_api.services.chat import PolicyBlockedError
 router = APIRouter(prefix="/v1/chat", tags=["chat"])
 
 
+def _friendly_provider_error(message: str) -> str:
+    lowered = message.lower()
+    if "quota" in lowered or "rate limit" in lowered:
+        return "The selected AI provider is out of quota. LYRA will try another provider or ask you to try again later."
+    if "timeout" in lowered or "timed out" in lowered:
+        return "The AI provider took too long to respond. LYRA will fall back when possible."
+    if "busy" in lowered or "unavailable" in lowered:
+        return "The AI provider is currently busy or unavailable."
+    return "LYRA could not complete the request right now."
+
+
 @router.post("/completions", response_model=ChatCompletionResponse)
 async def create_chat_completion(
     payload: ChatCompletionRequest,
@@ -24,6 +36,7 @@ async def create_chat_completion(
         APIKeyPrincipal, Depends(require_scopes("chat:write"))
     ],
 ) -> ChatCompletionResponse:
+    started = time.monotonic()
     try:
         result = await request.app.state.chat.complete(
             tenant_id=principal.tenant_id,
@@ -60,7 +73,7 @@ async def create_chat_completion(
     except httpx.HTTPError as error:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Model provider request failed: {error.__class__.__name__}",
+            detail=_friendly_provider_error(str(error)),
         ) from error
 
     background_tasks.add_task(
@@ -78,5 +91,10 @@ async def create_chat_completion(
             "requires_human_review": result.safety.requires_human_review,
             "knowledge_results": len(result.citations),
         },
+    )
+    request.app.state.metrics.observe(
+        "chat.completions",
+        (time.monotonic() - started) * 1000,
+        ok=True,
     )
     return result

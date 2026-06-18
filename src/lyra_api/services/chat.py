@@ -125,19 +125,19 @@ class ChatService:
             )
         provider_messages.extend(payload.messages)
 
-        provider = self.providers.get(payload.provider)
-        result = await provider.complete(
+        result = await self.providers.complete(
             ProviderRequest(
                 messages=provider_messages,
                 model=payload.model,
                 temperature=payload.temperature,
                 max_tokens=payload.max_tokens,
-            )
+            ),
+            preferred=payload.provider,
         )
         return ChatCompletionResponse(
             id=f"chatcmpl_{uuid4().hex}",
             created=int(time.time()),
-            provider=provider.name,
+            provider=getattr(result, "provider", payload.provider or self.providers.default_provider),
             model=result.model,
             choices=[
                 ChatChoice(
@@ -153,4 +153,3 @@ class ChatService:
             safety=safety,
             request_id=request_id,
         )
-

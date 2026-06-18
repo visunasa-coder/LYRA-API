@@ -18,14 +18,32 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8000
     database_path: Path = Path("./data/lyra.db")
+    log_file: Path = Path("./data/lyra-api.log")
     gemini_secret_path: Path = Path("./data/gemini-key.dpapi")
     gemini_live_model: str = "gemini-3.1-flash-live-preview"
     gemini_text_model: str = "gemini-3-flash-preview"
+    openai_base_url: str | None = None
+    openai_api_key: SecretStr | None = None
+    openai_model: str | None = None
+    claude_base_url: str = "https://api.anthropic.com/v1"
+    claude_api_key: SecretStr | None = None
+    claude_model: str | None = None
+    ollama_base_url: str | None = None
+    ollama_model: str | None = None
+    provider_fallbacks: str = "gemini,openai,claude,ollama,echo"
+    provider_request_timeout_seconds: float = 30.0
+    provider_retry_attempts: int = 2
+    provider_retry_backoff_seconds: float = 0.5
+    provider_circuit_breaker_failures: int = 3
+    provider_circuit_breaker_reset_seconds: float = 30.0
     voice_url: str = "http://127.0.0.1:8001"
     voice_project_path: Path = Path("../LYRA-VOICE")
     voice_auto_start: bool = True
     voice_timeout_seconds: float = 120.0
     max_audio_bytes: int = 15 * 1024 * 1024
+    whisper_model: str = "base"
+    whisper_device: str = "cpu"
+    whisper_compute_type: str = "int8"
 
     bootstrap_admin_token: SecretStr | None = None
     key_hash_secret: SecretStr = SecretStr("local-development-only-change-me")
@@ -44,8 +62,11 @@ class Settings(BaseSettings):
     whatsapp_graph_version: str | None = None
 
     rate_limit_per_minute: int = 60
+    rate_limit_per_session_per_minute: int = 30
     max_knowledge_results: int = 5
     max_document_characters: int = 250_000
+    data_retention_days: int = 30
+    privacy_mode: bool = False
     allowed_origins: list[str] = [
         "http://localhost:3000",
         "http://127.0.0.1:3000",
@@ -60,6 +81,15 @@ class Settings(BaseSettings):
     @classmethod
     def normalize_provider(cls, value: str) -> str:
         return value.strip().lower()
+
+    @field_validator("provider_fallbacks")
+    @classmethod
+    def normalize_provider_fallbacks(cls, value: str) -> str:
+        return ",".join(
+            item.strip().lower()
+            for item in str(value).split(",")
+            if item.strip()
+        )
 
     @field_validator("voice_url")
     @classmethod
@@ -84,6 +114,10 @@ class Settings(BaseSettings):
             ):
                 raise RuntimeError(
                     "LYRA_KEY_HASH_SECRET must be changed in production."
+                )
+            if self.privacy_mode and self.provider_fallbacks == "echo":
+                raise RuntimeError(
+                    "Privacy mode requires a local or external provider configuration."
                 )
 
 

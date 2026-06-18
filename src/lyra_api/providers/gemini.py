@@ -77,6 +77,7 @@ class GeminiTextProvider:
         return ProviderResponse(
             content=text.strip(),
             model=getattr(response, "model_version", None) or model,
+            provider=self.name,
             finish_reason="stop",
             usage=Usage(
                 prompt_tokens=getattr(metadata, "prompt_token_count", None),

@@ -1,430 +1,1344 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>LYRA Live Meeting Translator</title>
-    <meta charset="UTF-8">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LYRA Live Translator</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07111f;
+      --panel: rgba(13, 27, 46, 0.84);
+      --panel-solid: #0d1b2e;
+      --line: rgba(148, 163, 184, 0.16);
+      --text: #f8fafc;
+      --muted: #8fa3bc;
+      --cyan: #5ee7f1;
+      --violet: #9b8cff;
+      --green: #6ee7b7;
+      --amber: #fbbf65;
+      --red: #fb7185;
+      --shadow: 0 28px 80px rgba(0, 0, 0, 0.42);
+    }
 
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #0f1117;
-            color: #f5f5f5;
-            margin: 0;
-            padding: 20px;
-        }
+    * { box-sizing: border-box; }
 
-        h1 {
-            color: #8ab4ff;
-        }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(91, 231, 241, 0.14), transparent 28%),
+        radial-gradient(circle at 90% 8%, rgba(155, 140, 255, 0.16), transparent 32%),
+        linear-gradient(145deg, #050b14 0%, var(--bg) 55%, #091827 100%);
+    }
 
-        .panel {
-            background: #181b24;
-            border: 1px solid #2b3040;
-            border-radius: 12px;
-            padding: 16px;
-            margin-bottom: 16px;
-        }
+    button, input, select, textarea { font: inherit; }
+    button { border: 0; }
 
-        input, textarea, select, button {
-            font-size: 15px;
-            padding: 10px;
-            margin: 6px 4px 6px 0;
-            border-radius: 8px;
-            border: 1px solid #3a4052;
-        }
+    .shell {
+      width: min(1440px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 32px 0 48px;
+    }
 
-        input, textarea, select {
-            background: #0f1117;
-            color: #f5f5f5;
-        }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
 
-        textarea {
-            width: 95%;
-        }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
 
-        button {
-            background: #2d7dff;
-            color: white;
-            cursor: pointer;
-            border: none;
-        }
+    .mark {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      border: 1px solid rgba(94, 231, 241, 0.38);
+      border-radius: 14px;
+      color: #06111e;
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--cyan), #8ea4ff);
+      box-shadow: 0 0 32px rgba(94, 231, 241, 0.2);
+    }
 
-        button.stop {
-            background: #d94444;
-        }
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: 0.16em;
+    }
 
-        button.clear {
-            background: #555;
-        }
+    .brand p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
 
-        button:disabled {
-            background: #444;
-            cursor: not-allowed;
-        }
+    .connection {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 13px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      background: rgba(8, 19, 33, 0.72);
+      font-size: 13px;
+    }
 
-        .status {
-            color: #ffd369;
-            font-weight: bold;
-        }
+    .connection-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      box-shadow: 0 0 0 5px rgba(143, 163, 188, 0.08);
+    }
 
-        .caption-overlay {
-            position: sticky;
-            top: 10px;
-            background: rgba(0, 0, 0, 0.82);
-            border: 1px solid #4b8cff;
-            border-radius: 16px;
-            padding: 18px;
-            margin-bottom: 18px;
-            box-shadow: 0 0 20px rgba(75, 140, 255, 0.25);
-            z-index: 10;
-        }
+    .connection.live .connection-dot {
+      background: var(--green);
+      box-shadow: 0 0 0 5px rgba(110, 231, 183, 0.1), 0 0 16px var(--green);
+    }
 
-        .caption-speaker {
-            color: #8ab4ff;
-            font-size: 16px;
-            margin-bottom: 8px;
-        }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(330px, 0.72fr) minmax(520px, 1.28fr);
+      gap: 22px;
+      align-items: start;
+    }
 
-        .caption-original {
-            color: #ffffff;
-            font-size: 22px;
-            line-height: 1.4;
-        }
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
 
-        .caption-translated {
-            color: #90ee90;
-            font-size: 26px;
-            line-height: 1.5;
-            margin-top: 10px;
-        }
+    .controls { padding: 24px; }
 
-        .timeline-item {
-            background: #11141c;
-            border-left: 4px solid #4b8cff;
-            padding: 12px;
-            margin: 12px 0;
-            border-radius: 8px;
-        }
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
 
-        .translation-box {
-            margin-top: 8px;
-            padding: 10px;
-            background: #1e2230;
-            border-radius: 8px;
-        }
+    .section-title h2 {
+      margin: 0;
+      font-size: 17px;
+      letter-spacing: -0.01em;
+    }
 
-        .lang-title {
-            color: #90ee90;
-            font-weight: bold;
-        }
+    .eyebrow {
+      color: var(--cyan);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
 
-        .small {
-            color: #aaa;
-            font-size: 13px;
-        }
-    </style>
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .field { margin-bottom: 15px; }
+    .field.full { grid-column: 1 / -1; }
+
+    .field label,
+    .language-label {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    input[type="text"],
+    input[type="url"],
+    input[type="password"],
+    select,
+    textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      outline: none;
+      color: var(--text);
+      background: rgba(4, 12, 23, 0.7);
+      transition: border-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    input[type="text"],
+    input[type="url"],
+    input[type="password"],
+    select { height: 44px; padding: 0 13px; }
+    textarea { min-height: 112px; padding: 13px; resize: vertical; line-height: 1.55; }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: rgba(94, 231, 241, 0.62);
+      box-shadow: 0 0 0 3px rgba(94, 231, 241, 0.08);
+    }
+
+    .language-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .language {
+      position: relative;
+      cursor: pointer;
+    }
+
+    .language input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .language span {
+      display: block;
+      padding: 10px 8px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      color: var(--muted);
+      background: rgba(6, 15, 27, 0.58);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      transition: all 160ms ease;
+    }
+
+    .language input:checked + span {
+      border-color: rgba(94, 231, 241, 0.42);
+      color: var(--text);
+      background: linear-gradient(
+        135deg,
+        rgba(94, 231, 241, 0.14),
+        rgba(155, 140, 255, 0.12)
+      );
+      box-shadow: inset 0 0 0 1px rgba(94, 231, 241, 0.08);
+    }
+
+    .primary-actions,
+    .utility-actions {
+      display: grid;
+      gap: 9px;
+    }
+
+    .primary-actions { grid-template-columns: 1fr 1fr; }
+    .utility-actions {
+      grid-template-columns: repeat(2, 1fr);
+      margin-top: 9px;
+    }
+
+    .btn {
+      min-height: 43px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      color: var(--text);
+      background: rgba(148, 163, 184, 0.1);
+      font-size: 13px;
+      font-weight: 800;
+      transition: transform 150ms ease, opacity 150ms ease, border-color 150ms ease;
+    }
+
+    .btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn:disabled { cursor: not-allowed; opacity: 0.38; }
+
+    .btn-primary {
+      color: #06111e;
+      background: linear-gradient(135deg, var(--cyan), #91a7ff);
+      box-shadow: 0 12px 28px rgba(94, 231, 241, 0.16);
+    }
+
+    .btn-stop {
+      border: 1px solid rgba(251, 113, 133, 0.22);
+      color: #fecdd3;
+      background: rgba(251, 113, 133, 0.1);
+    }
+
+    .btn-outline {
+      border: 1px solid var(--line);
+      background: rgba(5, 13, 24, 0.46);
+    }
+
+    .manual {
+      padding-top: 22px;
+      margin-top: 22px;
+      border-top: 1px solid var(--line);
+    }
+
+    .demo-lines {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 10px 0 14px;
+    }
+
+    .demo-chip {
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      cursor: pointer;
+      color: #cbd5e1;
+      background: rgba(148, 163, 184, 0.07);
+      font-size: 11px;
+    }
+
+    .timeline-panel { overflow: hidden; }
+
+    .timeline-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 22px 24px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .timeline-head h2 {
+      margin: 2px 0 0;
+      font-size: 18px;
+    }
+
+    .event-count {
+      min-width: 88px;
+      padding: 8px 11px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--muted);
+      background: rgba(6, 15, 27, 0.55);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 42px;
+      padding: 10px 24px;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      background: rgba(4, 12, 22, 0.38);
+      font-size: 12px;
+    }
+
+    .status-pulse {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--cyan);
+    }
+
+    .status-strip.error { color: #fecdd3; }
+    .status-strip.error .status-pulse { background: var(--red); }
+    .status-strip.success { color: #bbf7d0; }
+    .status-strip.success .status-pulse { background: var(--green); }
+
+    .timeline {
+      min-height: 610px;
+      max-height: calc(100vh - 205px);
+      padding: 20px 24px 28px;
+      overflow-y: auto;
+    }
+
+    .empty {
+      display: grid;
+      min-height: 500px;
+      place-items: center;
+      border: 1px dashed rgba(148, 163, 184, 0.18);
+      border-radius: 18px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .empty strong {
+      display: block;
+      margin-bottom: 8px;
+      color: #dbeafe;
+      font-size: 15px;
+    }
+
+    .entry {
+      position: relative;
+      padding: 0 0 22px 30px;
+    }
+
+    .entry::before {
+      position: absolute;
+      top: 6px;
+      left: 5px;
+      width: 9px;
+      height: 9px;
+      border: 2px solid var(--panel-solid);
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 0 4px rgba(94, 231, 241, 0.1);
+      content: "";
+    }
+
+    .entry::after {
+      position: absolute;
+      top: 20px;
+      bottom: 0;
+      left: 9px;
+      width: 1px;
+      background: linear-gradient(var(--line), transparent);
+      content: "";
+    }
+
+    .entry:last-child::after { display: none; }
+
+    .entry-card {
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(5, 14, 25, 0.62);
+    }
+
+    .entry-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .speaker {
+      color: #dbeafe;
+      font-size: 13px;
+      font-weight: 850;
+    }
+
+    .timestamp { color: var(--muted); font-size: 11px; }
+
+    .original {
+      margin: 0;
+      color: #f8fafc;
+      font-size: 16px;
+      font-weight: 650;
+      line-height: 1.55;
+    }
+
+    .source-label {
+      display: inline-block;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .translations {
+      display: grid;
+      gap: 9px;
+      margin-top: 14px;
+    }
+
+    .translation-row {
+      display: grid;
+      grid-template-columns: 92px 1fr;
+      gap: 12px;
+      padding: 11px 12px;
+      border: 1px solid rgba(148, 163, 184, 0.11);
+      border-radius: 12px;
+      background: rgba(15, 29, 48, 0.58);
+    }
+
+    .target {
+      color: var(--cyan);
+      font-size: 11px;
+      font-weight: 850;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .translated {
+      color: #dffdf2;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .badge {
+      padding: 4px 7px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 999px;
+      color: #aebed0;
+      background: rgba(148, 163, 184, 0.07);
+      font-size: 9px;
+      font-weight: 850;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .badge.provider { color: #c4b5fd; }
+    .badge.fallback {
+      border-color: rgba(251, 191, 101, 0.24);
+      color: var(--amber);
+      background: rgba(251, 191, 101, 0.08);
+    }
+
+    .preview { opacity: 0.55; }
+    .preview::before { background: var(--violet); }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      .timeline { max-height: none; }
+    }
+
+    @media (max-width: 620px) {
+      .shell { width: min(100% - 22px, 1440px); padding-top: 18px; }
+      .topbar { align-items: flex-start; }
+      .brand h1 { font-size: 17px; }
+      .connection { padding: 8px 10px; font-size: 11px; }
+      .field-grid, .primary-actions, .utility-actions { grid-template-columns: 1fr; }
+      .language-grid { grid-template-columns: repeat(2, 1fr); }
+      .timeline, .controls { padding-left: 16px; padding-right: 16px; }
+      .translation-row { grid-template-columns: 1fr; gap: 6px; }
+    }
+  </style>
 </head>
-
 <body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark">L</div>
+        <div>
+          <h1>LYRA</h1>
+          <p>Realtime meeting interpreter</p>
+        </div>
+      </div>
+      <div class="connection" id="connectionState">
+        <span class="connection-dot"></span>
+        <span id="connectionText">Ready</span>
+      </div>
+    </header>
 
-<h1>🌍 LYRA Live Meeting Translator</h1>
+    <section class="layout">
+      <aside class="panel controls">
+        <div class="section-title">
+          <div>
+            <div class="eyebrow">Live session</div>
+            <h2>Meeting controls</h2>
+          </div>
+        </div>
 
-<div class="caption-overlay">
-    <div class="caption-speaker" id="overlaySpeaker">Waiting for speaker...</div>
-    <div class="caption-original" id="overlayOriginal">Start live mode or type text.</div>
-    <div class="caption-translated" id="overlayTranslated">Translation will appear here.</div>
-</div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="meetingId">Meeting ID</label>
+            <input id="meetingId" type="text" value="lyra-demo-tonight" />
+          </div>
+          <div class="field">
+            <label for="speaker">Speaker</label>
+            <input id="speaker" type="text" value="Vishal" />
+          </div>
+          <div class="field">
+            <label for="sourceLang">Input language</label>
+            <select id="sourceLang">
+              <option value="auto">Auto detect</option>
+              <option value="Tamil" selected>Tamil</option>
+              <option value="English">English</option>
+              <option value="Hindi">Hindi</option>
+              <option value="Telugu">Telugu</option>
+              <option value="Malayalam">Malayalam</option>
+              <option value="Kannada">Kannada</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="apiBase">LYRA API</label>
+            <input id="apiBase" type="url" value="http://127.0.0.1:8000" />
+          </div>
+          <div class="field full">
+            <label for="apiKey">API key</label>
+            <input id="apiKey" type="password" autocomplete="off" placeholder="lyra_sk_..." />
+          </div>
+        </div>
 
-<div class="panel">
-    <h3>Meeting Settings</h3>
+        <span class="language-label">Listener languages</span>
+        <div class="language-grid">
+          <label class="language"><input type="checkbox" value="English" checked /><span>English</span></label>
+          <label class="language"><input type="checkbox" value="Hindi" checked /><span>Hindi</span></label>
+          <label class="language"><input type="checkbox" value="Tamil" /><span>Tamil</span></label>
+          <label class="language"><input type="checkbox" value="Telugu" checked /><span>Telugu</span></label>
+          <label class="language"><input type="checkbox" value="Malayalam" /><span>Malayalam</span></label>
+          <label class="language"><input type="checkbox" value="Kannada" /><span>Kannada</span></label>
+        </div>
 
-    <label>Meeting ID:</label><br>
-    <input id="meetingId" value="demo-meeting-1">
+        <div class="primary-actions">
+          <button class="btn btn-primary" id="startButton" type="button">Start Live</button>
+          <button class="btn btn-stop" id="stopButton" type="button" disabled>Stop Live</button>
+          <button class="btn btn-primary" id="startMicButton" type="button">Start Mic Translation</button>
+          <button class="btn btn-stop" id="stopMicButton" type="button" disabled>Stop Mic Translation</button>
+        </div>
+        <div class="utility-actions">
+          <button class="btn btn-outline" id="clearButton" type="button">Clear Timeline</button>
+          <button class="btn btn-outline" id="copyButton" type="button">Copy Transcript</button>
+          <button class="btn btn-outline" id="txtButton" type="button">Download TXT</button>
+          <button class="btn btn-outline" id="jsonButton" type="button">Download JSON</button>
+        </div>
 
-    <br>
+        <div class="manual">
+          <div class="section-title">
+            <div>
+              <div class="eyebrow">Demo input</div>
+              <h2>Translate Tamil text</h2>
+            </div>
+          </div>
+          <textarea id="manualText">வணக்கம்</textarea>
+          <div class="demo-lines" id="demoLines"></div>
+          <button class="btn btn-primary" id="translateButton" type="button">Translate Text</button>
+        </div>
+      </aside>
 
-    <label>Speaker Name:</label><br>
-    <input id="speakerName" value="Vishal">
+      <section class="panel timeline-panel">
+        <div class="timeline-head">
+          <div>
+            <div class="eyebrow">Speaker timeline</div>
+            <h2>Meeting transcript</h2>
+          </div>
+          <div class="event-count" id="eventCount">0 events</div>
+        </div>
+        <div class="status-strip" id="statusStrip">
+          <span class="status-pulse"></span>
+          <span id="statusText">Connect the backend and start speaking.</span>
+        </div>
+        <div class="timeline" id="timeline" aria-live="polite"></div>
+      </section>
+    </section>
+  </main>
 
-    <br><br>
+  <script>
+    const TAMIL_DEMO_LINES = [
+      "வணக்கம்",
+      "உன் பேர் என்ன",
+      "நல்லா இருக்கியா",
+      "நான் விஷால் பேசுகிறேன்",
+      "நாளைக்கு மீட்டிங் இருக்கா"
+    ];
 
-    <label>Listener Languages:</label><br>
-    <label><input type="checkbox" value="English" checked> English</label>
-    <label><input type="checkbox" value="Hindi" checked> Hindi</label>
-    <label><input type="checkbox" value="Tamil"> Tamil</label>
-    <label><input type="checkbox" value="Telugu" checked> Telugu</label>
-    <label><input type="checkbox" value="Malayalam"> Malayalam</label>
-    <label><input type="checkbox" value="Kannada"> Kannada</label>
-</div>
-
-<div class="panel">
-    <h3>Manual / Captured Speech</h3>
-
-    <textarea id="originalText" rows="4">வணக்கம் நான் விஷால் பேசுகிறேன்</textarea>
-
-    <br>
-
-    <button onclick="translateCurrentText()">🌐 Translate Once</button>
-    <button onclick="startLiveMode()">🎤 Start Live Captions</button>
-    <button class="stop" onclick="stopLiveMode()">⛔ Stop Live</button>
-    <button class="clear" onclick="clearTimeline()">🧹 Clear Timeline</button>
-
-    <p class="status" id="status">Waiting...</p>
-</div>
-
-<div class="panel">
-    <h3>📜 Meeting Transcript Timeline</h3>
-    <div id="timeline"></div>
-</div>
-
-<script>
-let recognition = null;
-let liveMode = false;
-let isListening = false;
-let sentenceCounter = 0;
-const cache = {};
-
-const API_BASE = "https://lyra-api-592474765976.asia-south1.run.app";
-
-function selectedLanguages() {
-    return Array.from(
-        document.querySelectorAll("input[type='checkbox']:checked")
-    ).map(cb => cb.value);
-}
-
-function getVoiceLang(language) {
-    const voiceMap = {
-        "English": "en-US",
-        "Hindi": "hi-IN",
-        "Tamil": "ta-IN",
-        "Telugu": "te-IN",
-        "Malayalam": "ml-IN",
-        "Kannada": "kn-IN"
+    const SPEECH_LOCALES = {
+      English: "en-IN",
+      Hindi: "hi-IN",
+      Tamil: "ta-IN",
+      Telugu: "te-IN",
+      Malayalam: "ml-IN",
+      Kannada: "kn-IN"
     };
-    return voiceMap[language] || "en-US";
-}
 
-function speak(text, language) {
-    speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = getVoiceLang(language);
-    speechSynthesis.speak(utterance);
-}
+    const elements = {
+      apiBase: document.getElementById("apiBase"),
+      apiKey: document.getElementById("apiKey"),
+      meetingId: document.getElementById("meetingId"),
+      speaker: document.getElementById("speaker"),
+      sourceLang: document.getElementById("sourceLang"),
+      manualText: document.getElementById("manualText"),
+      timeline: document.getElementById("timeline"),
+      eventCount: document.getElementById("eventCount"),
+      statusStrip: document.getElementById("statusStrip"),
+      statusText: document.getElementById("statusText"),
+      connectionState: document.getElementById("connectionState"),
+      connectionText: document.getElementById("connectionText"),
+      startButton: document.getElementById("startButton"),
+      stopButton: document.getElementById("stopButton"),
+      startMicButton: document.getElementById("startMicButton"),
+      stopMicButton: document.getElementById("stopMicButton")
+    };
 
-function escapeHTML(text) {
-    return String(text)
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;")
-        .replaceAll("'", "&#039;");
-}
+    let recognition = null;
+    let live = false;
+    let mediaStream = null;
+    let mediaRecorder = null;
+    let micActive = false;
+    let audioChunkPending = false;
+    let lastDetectedText = "";
+    let previewEntry = null;
+    let eventCount = 0;
 
-async function translateOneLanguage(text, language, speaker, meetingId) {
-    const cacheKey = meetingId + "::" + speaker + "::" + text + "::" + language;
-
-    if (cache[cacheKey]) {
-        return {
-            target_lang: language,
-            translated: cache[cacheKey],
-            provider: "cache"
-        };
+    function apiBase() {
+      return elements.apiBase.value.trim().replace(/\/+$/, "");
     }
 
-    const response = await fetch(API_BASE + "/translate/meeting", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-            text: text,
-            source_lang: "auto",
-            target_lang: language,
-            speaker: speaker,
-            meeting_id: meetingId
+    function meetingId() {
+      return elements.meetingId.value.trim() || "default-meeting";
+    }
+
+    function selectedLanguages() {
+      return Array.from(document.querySelectorAll(".language input:checked"))
+        .map(input => input.value);
+    }
+
+    function authHeaders(headers = {}) {
+      const apiKey = elements.apiKey.value.trim();
+      return {
+        ...headers,
+        ...(apiKey ? { "X-LYRA-API-Key": apiKey } : {})
+      };
+    }
+
+    function setStatus(message, tone = "") {
+      elements.statusText.textContent = message;
+      elements.statusStrip.className = "status-strip" + (tone ? " " + tone : "");
+    }
+
+    function refreshCaptureState() {
+      const active = live || micActive;
+      elements.connectionState.classList.toggle("live", active);
+      elements.connectionText.textContent = micActive ? "Mic" : live ? "Live" : "Ready";
+      elements.startButton.disabled = active;
+      elements.stopButton.disabled = !live;
+      elements.startMicButton.disabled = active;
+      elements.stopMicButton.disabled = !micActive;
+    }
+
+    function setLiveState(isLive) {
+      live = isLive;
+      refreshCaptureState();
+    }
+
+    function setMicState(isActive) {
+      micActive = isActive;
+      refreshCaptureState();
+    }
+
+    async function requestJson(path, options = {}) {
+      const response = await fetch(apiBase() + path, {
+        ...options,
+        headers: authHeaders({
+          "Content-Type": "application/json",
+          ...(options.headers || {})
         })
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw new Error(data.detail || "Translation failed");
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload.detail || payload.error || `Request failed (${response.status})`);
+      }
+      return payload;
     }
 
-    cache[cacheKey] = data.translated;
-    return data;
-}
+    async function requestForm(path, formData) {
+      const response = await fetch(apiBase() + path, {
+        method: "POST",
+        headers: authHeaders(),
+        body: formData
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload.detail || payload.error || `Request failed (${response.status})`);
+      }
+      return payload;
+    }
 
-async function translateCurrentText() {
-    const text = document.getElementById("originalText").value.trim();
-    await processSentence(text);
-}
+    function formatTime(timestamp) {
+      const date = new Date(timestamp);
+      return Number.isNaN(date.getTime())
+        ? timestamp
+        : date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
 
-async function processSentence(text) {
-    const status = document.getElementById("status");
-    const speaker = document.getElementById("speakerName").value.trim() || "Unknown Speaker";
-    const meetingId = document.getElementById("meetingId").value.trim() || "default-meeting";
-    const languages = selectedLanguages();
+    function updateCount(count) {
+      eventCount = count;
+      elements.eventCount.textContent = `${count} ${count === 1 ? "event" : "events"}`;
+    }
 
-    if (!text) {
-        status.innerText = "No speech/text found.";
+    function showEmpty() {
+      elements.timeline.innerHTML = "";
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.innerHTML = "<div><strong>No transcript yet</strong>Start Live or use a Tamil demo line.</div>";
+      elements.timeline.appendChild(empty);
+    }
+
+    function createEntry(original, speaker, sourceLang, timestamp, preview = false) {
+      const entry = document.createElement("article");
+      entry.className = "entry" + (preview ? " preview" : "");
+
+      const card = document.createElement("div");
+      card.className = "entry-card";
+
+      const meta = document.createElement("div");
+      meta.className = "entry-meta";
+
+      const speakerNode = document.createElement("span");
+      speakerNode.className = "speaker";
+      speakerNode.textContent = speaker;
+
+      const timeNode = document.createElement("span");
+      timeNode.className = "timestamp";
+      timeNode.textContent = preview ? "Listening..." : formatTime(timestamp);
+
+      const originalNode = document.createElement("p");
+      originalNode.className = "original";
+      originalNode.textContent = original;
+
+      const sourceNode = document.createElement("span");
+      sourceNode.className = "source-label";
+      sourceNode.textContent = sourceLang + " source";
+
+      const translations = document.createElement("div");
+      translations.className = "translations";
+
+      meta.append(speakerNode, timeNode);
+      card.append(meta, originalNode, sourceNode, translations);
+      entry.appendChild(card);
+      return { entry, originalNode, translations };
+    }
+
+    function addTranslationRow(container, event) {
+      const row = document.createElement("div");
+      row.className = "translation-row";
+
+      const target = document.createElement("div");
+      target.className = "target";
+      target.textContent = event.target_lang;
+
+      const content = document.createElement("div");
+      const translated = document.createElement("div");
+      translated.className = "translated";
+      translated.textContent = event.translated;
+
+      const badges = document.createElement("div");
+      badges.className = "badges";
+
+      const provider = document.createElement("span");
+      provider.className = "badge provider";
+      provider.textContent = event.provider || "unknown";
+      badges.appendChild(provider);
+
+      if (event.error) {
+        const fallback = document.createElement("span");
+        fallback.className = "badge fallback";
+        fallback.textContent = "Fallback";
+        fallback.title = event.error;
+        badges.appendChild(fallback);
+      }
+
+      content.append(translated, badges);
+      row.append(target, content);
+      container.appendChild(row);
+    }
+
+    function removeEmptyState() {
+      const empty = elements.timeline.querySelector(".empty");
+      if (empty) empty.remove();
+    }
+
+    function renderStoredEvents(events) {
+      elements.timeline.innerHTML = "";
+      updateCount(events.length);
+      if (!events.length) {
+        showEmpty();
         return;
+      }
+
+      const groups = new Map();
+      for (const event of events) {
+        const key = [
+          event.speaker,
+          event.original,
+          String(event.timestamp).slice(0, 19)
+        ].join("|");
+        let group = groups.get(key);
+        if (!group) {
+          group = createEntry(
+            event.original,
+            event.speaker,
+            event.source_lang,
+            event.timestamp
+          );
+          groups.set(key, group);
+          elements.timeline.appendChild(group.entry);
+        }
+        addTranslationRow(group.translations, event);
+      }
+      elements.timeline.scrollTop = elements.timeline.scrollHeight;
     }
 
-    if (languages.length === 0) {
-        status.innerText = "Select at least one listener language.";
+    function showPreview(text) {
+      if (!text) return;
+      removeEmptyState();
+      if (!previewEntry) {
+        previewEntry = createEntry(
+          text,
+          elements.speaker.value.trim() || "Unknown Speaker",
+          elements.sourceLang.value,
+          new Date().toISOString(),
+          true
+        );
+        elements.timeline.appendChild(previewEntry.entry);
+      } else {
+        previewEntry.originalNode.textContent = text;
+      }
+      elements.timeline.scrollTop = elements.timeline.scrollHeight;
+    }
+
+    function removePreview() {
+      if (previewEntry) previewEntry.entry.remove();
+      previewEntry = null;
+    }
+
+    async function translateSentence(text) {
+      const cleanText = text.trim();
+      const languages = selectedLanguages();
+      if (!cleanText) {
+        setStatus("Enter text or speak a complete sentence.", "error");
         return;
-    }
-
-    sentenceCounter += 1;
-
-    document.getElementById("overlaySpeaker").innerText = speaker + " · " + new Date().toLocaleTimeString();
-    document.getElementById("overlayOriginal").innerText = text;
-    document.getElementById("overlayTranslated").innerText = "Translating...";
-
-    status.innerText = "Translating sentence " + sentenceCounter + "...";
-
-    const timeline = document.getElementById("timeline");
-    const item = document.createElement("div");
-    item.className = "timeline-item";
-    item.innerHTML = `
-        <div class="small">#${sentenceCounter} · ${escapeHTML(new Date().toLocaleTimeString())}</div>
-        <b>${escapeHTML(speaker)}</b>
-        <p>${escapeHTML(text)}</p>
-        <div class="translations">Translating...</div>
-    `;
-    timeline.prepend(item);
-
-    const translationsDiv = item.querySelector(".translations");
-    translationsDiv.innerHTML = "";
-
-    let firstTranslation = "";
-
-    for (const language of languages) {
-        const box = document.createElement("div");
-        box.className = "translation-box";
-        box.innerHTML = `<span class="lang-title">${escapeHTML(language)}</span>: Translating...`;
-        translationsDiv.appendChild(box);
-
-        try {
-            const data = await translateOneLanguage(text, language, speaker, meetingId);
-
-            box.innerHTML = `
-                <span class="lang-title">${escapeHTML(language)}</span>
-                <div>${escapeHTML(data.translated)}</div>
-                <button onclick="speak('${escapeHTML(data.translated)}', '${escapeHTML(language)}')">🔊 Speak</button>
-            `;
-
-            if (!firstTranslation) {
-                firstTranslation = data.translated;
-                document.getElementById("overlayTranslated").innerText = firstTranslation;
-                speak(firstTranslation, language);
-            }
-
-        } catch (error) {
-            box.innerHTML = `
-                <span class="lang-title">${escapeHTML(language)}</span>
-                <div>Error: ${escapeHTML(error.message)}</div>
-            `;
-        }
-    }
-
-    status.innerText = "Live caption updated.";
-}
-
-function startLiveMode() {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-    if (!SpeechRecognition) {
-        alert("Speech recognition is not supported. Use Chrome or Edge.");
+      }
+      if (!languages.length) {
+        setStatus("Select at least one listener language.", "error");
         return;
-    }
+      }
 
-    liveMode = true;
+      removePreview();
+      removeEmptyState();
+      const speaker = elements.speaker.value.trim() || "Unknown Speaker";
+      const sourceLang = elements.sourceLang.value;
+      const entry = createEntry(cleanText, speaker, sourceLang, new Date().toISOString());
+      elements.timeline.appendChild(entry.entry);
+      setStatus(`Translating to ${languages.length} listener language${languages.length === 1 ? "" : "s"}...`);
 
-    recognition = new SpeechRecognition();
-    recognition.lang = "en-IN";
-    recognition.interimResults = true;
-    recognition.continuous = false;
-    recognition.maxAlternatives = 1;
+      const results = await Promise.allSettled(
+        languages.map(targetLang => requestJson("/translate/meeting", {
+          method: "POST",
+          body: JSON.stringify({
+            text: cleanText,
+            source_lang: sourceLang,
+            target_lang: targetLang,
+            speaker,
+            meeting_id: meetingId()
+          })
+        }))
+      );
 
-    recognition.onstart = function () {
-        isListening = true;
-        document.getElementById("status").innerText = "🎤 Listening live...";
-    };
-
-    recognition.onresult = function (event) {
-        let interimText = "";
-        let finalText = "";
-
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-            const transcript = event.results[i][0].transcript;
-
-            if (event.results[i].isFinal) {
-                finalText += transcript;
-            } else {
-                interimText += transcript;
-            }
-        }
-
-        if (interimText) {
-            document.getElementById("overlayOriginal").innerText = interimText;
-            document.getElementById("overlayTranslated").innerText = "Listening...";
-        }
-
-        if (finalText.trim()) {
-            document.getElementById("originalText").value = finalText.trim();
-            processSentence(finalText.trim());
-        }
-    };
-
-    recognition.onerror = function (event) {
-        document.getElementById("status").innerText = "Mic error: " + event.error;
-    };
-
-    recognition.onend = function () {
-        isListening = false;
-
-        if (liveMode) {
-            document.getElementById("status").innerText = "Restarting listener...";
-            setTimeout(() => {
-                try {
-                    recognition.start();
-                } catch (error) {
-                    document.getElementById("status").innerText = "Restart failed: " + error.message;
-                }
-            }, 500);
+      let completed = 0;
+      let fallbackCount = 0;
+      results.forEach((result, index) => {
+        if (result.status === "fulfilled") {
+          addTranslationRow(entry.translations, result.value);
+          completed += 1;
+          if (result.value.error) fallbackCount += 1;
         } else {
-            document.getElementById("status").innerText = "Live mode stopped.";
+          addTranslationRow(entry.translations, {
+            target_lang: languages[index],
+            translated: result.reason.message,
+            provider: "request-error",
+            error: result.reason.message
+          });
         }
-    };
+      });
 
-    try {
+      updateCount(eventCount + completed);
+      elements.timeline.scrollTop = elements.timeline.scrollHeight;
+      if (completed === 0) {
+        setStatus("Translation failed. Check the LYRA API URL and backend terminal.", "error");
+      } else if (fallbackCount > 0) {
+        setStatus(`Caption added. ${fallbackCount} translation${fallbackCount === 1 ? "" : "s"} used deterministic fallback.`, "success");
+      } else {
+        setStatus("Caption translated and stored.", "success");
+      }
+    }
+
+    function startLive() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        setStatus("Live speech recognition requires Chrome or Edge.", "error");
+        return;
+      }
+      if (!selectedLanguages().length) {
+        setStatus("Select at least one listener language.", "error");
+        return;
+      }
+
+      live = true;
+      recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = SPEECH_LOCALES[elements.sourceLang.value] || "ta-IN";
+
+      recognition.onstart = () => {
+        setLiveState(true);
+        setStatus(`Listening for ${elements.sourceLang.value} speech...`, "success");
+      };
+
+      recognition.onresult = event => {
+        let interim = "";
+        for (let index = event.resultIndex; index < event.results.length; index += 1) {
+          const transcript = event.results[index][0].transcript.trim();
+          if (!transcript) continue;
+          if (event.results[index].isFinal) {
+            translateSentence(transcript);
+          } else {
+            interim += (interim ? " " : "") + transcript;
+          }
+        }
+        if (interim) showPreview(interim);
+      };
+
+      recognition.onerror = event => {
+        if (event.error !== "no-speech") {
+          setStatus(`Microphone error: ${event.error}`, "error");
+        }
+      };
+
+      recognition.onend = () => {
+        removePreview();
+        if (live) {
+          window.setTimeout(() => {
+            try {
+              recognition.start();
+            } catch (error) {
+              setStatus(`Could not restart microphone: ${error.message}`, "error");
+              stopLive();
+            }
+          }, 250);
+        } else {
+          setLiveState(false);
+        }
+      };
+
+      try {
         recognition.start();
-    } catch (error) {
-        document.getElementById("status").innerText = "Could not start mic: " + error.message;
+      } catch (error) {
+        live = false;
+        setLiveState(false);
+        setStatus(`Could not start microphone: ${error.message}`, "error");
+      }
     }
-}
 
-function stopLiveMode() {
-    liveMode = false;
-
-    if (recognition && isListening) {
+    function stopLive() {
+      live = false;
+      removePreview();
+      if (recognition) {
         recognition.stop();
+        recognition = null;
+      }
+      setLiveState(false);
+      setStatus("Live capture stopped.");
     }
 
-    document.getElementById("status").innerText = "Stopping live captions...";
-}
+    function preferredAudioMimeType() {
+      if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) {
+        return "";
+      }
+      const candidates = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/ogg;codecs=opus",
+        "audio/ogg"
+      ];
+      return candidates.find(type => MediaRecorder.isTypeSupported(type)) || "";
+    }
 
-function clearTimeline() {
-    document.getElementById("timeline").innerHTML = "";
-    document.getElementById("overlaySpeaker").innerText = "Waiting for speaker...";
-    document.getElementById("overlayOriginal").innerText = "Start live mode or type text.";
-    document.getElementById("overlayTranslated").innerText = "Translation will appear here.";
-    document.getElementById("status").innerText = "Timeline cleared.";
-    sentenceCounter = 0;
-}
-</script>
+    function stopMicTracks() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+      }
+      mediaStream = null;
+    }
 
+    function audioProviderBusy(events) {
+      return events.some(event => {
+        const message = String(event.error || "").toLowerCase();
+        return (
+          message.includes("quota") ||
+          message.includes("busy") ||
+          message.includes("rate limit") ||
+          message.includes("resource_exhausted") ||
+          message.includes("429")
+        );
+      });
+    }
+
+    function appendAudioPayload(payload) {
+      const detectedText = (payload.detected_text || "").trim();
+      if (!detectedText) return;
+
+      const eventMap = payload.translation_events || {};
+      const eventList = Object.entries(payload.translations || {}).map(([targetLang, translated]) => {
+        return eventMap[targetLang] || {
+          target_lang: targetLang,
+          translated,
+          provider: "meeting-audio",
+          error: null
+        };
+      });
+      if (!eventList.length) return;
+
+      removePreview();
+      removeEmptyState();
+      const entry = createEntry(
+        detectedText,
+        payload.speaker || elements.speaker.value.trim() || "Unknown Speaker",
+        payload.source_lang || elements.sourceLang.value,
+        payload.created_at || new Date().toISOString()
+      );
+      elements.timeline.appendChild(entry.entry);
+      eventList.forEach(event => addTranslationRow(entry.translations, event));
+      updateCount(eventCount + eventList.length);
+      elements.timeline.scrollTop = elements.timeline.scrollHeight;
+
+      if (audioProviderBusy(eventList)) {
+        setStatus("Translation provider busy", "error");
+      } else if (micActive) {
+        setStatus("Microphone active", "success");
+      }
+    }
+
+    async function sendAudioChunk(blob) {
+      if (!micActive || !blob || blob.size === 0) return;
+      if (audioChunkPending) {
+        setStatus("Translation provider busy", "error");
+        return;
+      }
+
+      const languages = selectedLanguages();
+      if (!languages.length) {
+        setStatus("Select at least one listener language.", "error");
+        return;
+      }
+
+      audioChunkPending = true;
+      setStatus("Transcribing...");
+      const formData = new FormData();
+      const extension = blob.type.includes("ogg") ? "ogg" : "webm";
+      formData.append("audio", blob, `lyra-chunk.${extension}`);
+      formData.append("meeting_id", meetingId());
+      formData.append("speaker", elements.speaker.value.trim() || "Unknown Speaker");
+      formData.append("source_lang", elements.sourceLang.value || "auto");
+      formData.append("target_langs", JSON.stringify(languages));
+
+      try {
+        const payload = await requestForm("/translate/meeting/audio", formData);
+        const detectedText = (payload.detected_text || "").trim();
+        const normalizedText = detectedText.toLocaleLowerCase();
+        if (!normalizedText) {
+          if (micActive) setStatus("Microphone active", "success");
+          return;
+        }
+        if (normalizedText === lastDetectedText) {
+          if (micActive) setStatus("Microphone active", "success");
+          return;
+        }
+        lastDetectedText = normalizedText;
+        appendAudioPayload(payload);
+      } catch (error) {
+        const message = error.message || "";
+        if (message.includes("Speech model is not configured")) {
+          setStatus("Speech model not configured", "error");
+        } else if (/quota|busy|rate limit|resource_exhausted|429/i.test(message)) {
+          setStatus("Translation provider busy", "error");
+        } else {
+          setStatus(`Mic translation failed: ${message}`, "error");
+        }
+      } finally {
+        audioChunkPending = false;
+      }
+    }
+
+    async function startMicTranslation() {
+      if (micActive) return;
+      if (live) stopLive();
+      if (!selectedLanguages().length) {
+        setStatus("Select at least one listener language.", "error");
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setStatus("Microphone capture is not available in this browser.", "error");
+        return;
+      }
+      if (typeof MediaRecorder === "undefined") {
+        setStatus("MediaRecorder is not available in this browser.", "error");
+        return;
+      }
+
+      setStatus("Requesting microphone permission...");
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeType = preferredAudioMimeType();
+        mediaRecorder = new MediaRecorder(
+          mediaStream,
+          mimeType ? { mimeType } : undefined
+        );
+        lastDetectedText = "";
+
+        mediaRecorder.ondataavailable = event => {
+          if (event.data && event.data.size > 0) {
+            sendAudioChunk(event.data);
+          }
+        };
+        mediaRecorder.onerror = event => {
+          const message = event.error && event.error.message
+            ? event.error.message
+            : "audio capture failed";
+          setStatus(`Microphone error: ${message}`, "error");
+          stopMicTranslation();
+        };
+        mediaRecorder.onstop = () => {
+          stopMicTracks();
+          mediaRecorder = null;
+          setMicState(false);
+        };
+
+        setMicState(true);
+        setStatus("Microphone active", "success");
+        mediaRecorder.start(2000);
+      } catch (error) {
+        stopMicTracks();
+        setMicState(false);
+        if (error.name === "NotAllowedError" || error.name === "SecurityError") {
+          setStatus("Microphone permission was denied.", "error");
+        } else {
+          setStatus(`Could not start microphone: ${error.message}`, "error");
+        }
+      }
+    }
+
+    function stopMicTranslation() {
+      const recorder = mediaRecorder;
+      setMicState(false);
+      if (recorder && recorder.state !== "inactive") {
+        recorder.stop();
+      } else {
+        stopMicTracks();
+        mediaRecorder = null;
+      }
+      audioChunkPending = false;
+      lastDetectedText = "";
+      setStatus("Stopped");
+    }
+
+    async function loadTranscript() {
+      try {
+        const payload = await requestJson(
+          `/translate/meeting/${encodeURIComponent(meetingId())}/transcript`
+        );
+        renderStoredEvents(payload.events || []);
+        setStatus(payload.count ? "Stored transcript loaded." : "Ready for a new meeting.");
+      } catch (error) {
+        showEmpty();
+        setStatus(`Backend unavailable: ${error.message}`, "error");
+      }
+    }
+
+    async function clearTimeline() {
+      const confirmed = window.confirm(
+        `Delete the stored transcript for "${meetingId()}"?`
+      );
+      if (!confirmed) return;
+      try {
+        const payload = await requestJson(
+          `/translate/meeting/${encodeURIComponent(meetingId())}/transcript`,
+          { method: "DELETE" }
+        );
+        updateCount(0);
+        showEmpty();
+        setStatus(`Timeline cleared. ${payload.deleted} stored event${payload.deleted === 1 ? "" : "s"} removed.`, "success");
+      } catch (error) {
+        setStatus(`Could not clear timeline: ${error.message}`, "error");
+      }
+    }
+
+    function transcriptText(events) {
+      return events.map(event => [
+        `[${formatTime(event.timestamp)}] ${event.speaker} (${event.source_lang} -> ${event.target_lang})`,
+        `Original: ${event.original}`,
+        `Translation: ${event.translated}`,
+        `Provider: ${event.provider}${event.error ? " (fallback)" : ""}`
+      ].join("\n")).join("\n\n");
+    }
+
+    async function copyTranscript() {
+      try {
+        const payload = await requestJson(
+          `/translate/meeting/${encodeURIComponent(meetingId())}/transcript`
+        );
+        await navigator.clipboard.writeText(transcriptText(payload.events || []));
+        setStatus("Transcript copied to clipboard.", "success");
+      } catch (error) {
+        setStatus(`Could not copy transcript: ${error.message}`, "error");
+      }
+    }
+
+    async function downloadExport(extension) {
+      try {
+        const response = await fetch(
+          `${apiBase()}/translate/meeting/${encodeURIComponent(meetingId())}/export.${extension}`,
+          { headers: authHeaders() }
+        );
+        if (!response.ok) throw new Error(`Download failed (${response.status})`);
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `lyra-${meetingId()}-transcript.${extension}`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        setStatus(`${extension.toUpperCase()} transcript downloaded.`, "success");
+      } catch (error) {
+        setStatus(`Could not download transcript: ${error.message}`, "error");
+      }
+    }
+
+    function buildDemoLines() {
+      const container = document.getElementById("demoLines");
+      TAMIL_DEMO_LINES.forEach(line => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "demo-chip";
+        button.textContent = line;
+        button.addEventListener("click", () => {
+          elements.manualText.value = line;
+        });
+        container.appendChild(button);
+      });
+    }
+
+    document.getElementById("startButton").addEventListener("click", startLive);
+    document.getElementById("stopButton").addEventListener("click", stopLive);
+    document.getElementById("startMicButton").addEventListener("click", startMicTranslation);
+    document.getElementById("stopMicButton").addEventListener("click", stopMicTranslation);
+    document.getElementById("translateButton").addEventListener("click", () => {
+      translateSentence(elements.manualText.value);
+    });
+    document.getElementById("clearButton").addEventListener("click", clearTimeline);
+    document.getElementById("copyButton").addEventListener("click", copyTranscript);
+    document.getElementById("txtButton").addEventListener("click", () => downloadExport("txt"));
+    document.getElementById("jsonButton").addEventListener("click", () => downloadExport("json"));
+    elements.meetingId.addEventListener("change", loadTranscript);
+    elements.apiBase.addEventListener("change", loadTranscript);
+    elements.apiKey.addEventListener("change", loadTranscript);
+
+    buildDemoLines();
+    showEmpty();
+    loadTranscript();
+  </script>
 </body>
 </html>

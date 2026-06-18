@@ -25,8 +25,8 @@ class EchoProvider:
                 f"{latest_user_message[:500]}"
             ),
             model="lyra-echo",
+            provider=self.name,
         )
 
     async def close(self) -> None:
         return None
-

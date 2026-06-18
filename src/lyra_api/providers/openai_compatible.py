@@ -5,16 +5,16 @@ from lyra_api.schemas import Usage
 
 
 class OpenAICompatibleProvider:
-    name = "openai-compatible"
-
     def __init__(
         self,
         *,
+        name: str = "openai-compatible",
         base_url: str | None,
         api_key: str | None,
         default_model: str | None,
         timeout_seconds: float,
     ):
+        self.name = name
         self.base_url = base_url.rstrip("/") if base_url else None
         self.api_key = api_key
         self.default_model = default_model
@@ -55,6 +55,7 @@ class OpenAICompatibleProvider:
         return ProviderResponse(
             content=choice["message"]["content"],
             model=payload.get("model", request.model or self.default_model),
+            provider=self.name,
             finish_reason=choice.get("finish_reason", "stop"),
             usage=Usage(
                 prompt_tokens=raw_usage.get("prompt_tokens"),
@@ -65,4 +66,3 @@ class OpenAICompatibleProvider:
 
     async def close(self) -> None:
         await self.client.aclose()
-
