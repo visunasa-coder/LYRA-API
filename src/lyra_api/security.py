@@ -25,6 +25,9 @@ ALL_SCOPES = {
     "message:read",
     "message:write",
     "audit:read",
+    "healthos:admin",
+    "healthos:read",
+    "healthos:write",
 }
 
 

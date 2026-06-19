@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8000
     database_path: Path = Path("./data/lyra.db")
+    healthos_database_url: str | None = None
+    healthos_jwt_secret: SecretStr | None = None
+    healthos_access_token_minutes: int = 480
+    healthos_encryption_key: SecretStr | None = None
     log_file: Path = Path("./data/lyra-api.log")
     gemini_secret_path: Path = Path("./data/gemini-key.dpapi")
     gemini_live_model: str = "gemini-3.1-flash-live-preview"
@@ -102,6 +106,12 @@ class Settings(BaseSettings):
         clean_value = (value or "").strip()
         return clean_value or None
 
+    @field_validator("healthos_database_url")
+    @classmethod
+    def normalize_optional_database_url(cls, value: str | None) -> str | None:
+        clean_value = (value or "").strip()
+        return clean_value or None
+
     def validate_runtime(self) -> None:
         if self.environment == "production":
             if self.bootstrap_admin_token is None:
@@ -118,6 +128,14 @@ class Settings(BaseSettings):
             if self.privacy_mode and self.provider_fallbacks == "echo":
                 raise RuntimeError(
                     "Privacy mode requires a local or external provider configuration."
+                )
+            if self.healthos_jwt_secret is None:
+                raise RuntimeError(
+                    "LYRA_HEALTHOS_JWT_SECRET is required in production."
+                )
+            if self.healthos_encryption_key is None:
+                raise RuntimeError(
+                    "LYRA_HEALTHOS_ENCRYPTION_KEY is required in production."
                 )
 
 

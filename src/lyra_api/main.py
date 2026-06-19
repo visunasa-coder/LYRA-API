@@ -26,6 +26,9 @@ from lyra_api.api import (
 )
 from lyra_api.config import Settings, get_settings
 from lyra_api.database import Database
+from lyra_api.healthos.database import initialize_healthos_database
+from lyra_api.healthos.routes import router as healthos_router
+from lyra_api.healthos.security import HealthDataCipher, HealthJWTService
 from lyra_api.logging_setup import configure_logging
 from lyra_api.api.translate import _parse_target_langs, translate_audio_chunk
 from lyra_api.policy import PolicyEngine
@@ -113,6 +116,11 @@ def create_app(
         )
 
         app.state.api_keys = APIKeyService(database, active_settings)
+        app.state.healthos_sessionmaker = initialize_healthos_database(
+            active_settings
+        )
+        app.state.healthos_cipher = HealthDataCipher(active_settings)
+        app.state.healthos_jwt = HealthJWTService(active_settings)
 
         app.state.rate_limiter = RateLimiter(
             active_settings.rate_limit_per_minute
@@ -154,8 +162,9 @@ def create_app(
         allow_origins=active_settings.allowed_origins,
         allow_origin_regex=r"https://.*\.vercel\.app",
         allow_credentials=False,
-        allow_methods=["GET", "POST", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=[
+            "Authorization",
             "Content-Type",
             "X-LYRA-API-Key",
             "X-LYRA-Bootstrap-Token",
@@ -202,6 +211,7 @@ def create_app(
     app.include_router(privacy.router)
     app.include_router(automations.router)
     app.include_router(audit.router)
+    app.include_router(healthos_router)
 
     @app.get("/metrics")
     def metrics() -> Response:

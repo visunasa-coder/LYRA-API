@@ -42,6 +42,9 @@ licensed medical, laboratory, traffic, or defense authorities.
 - Approval workflow for high-impact automation requests
 - Structured audit events and request IDs
 - Signed WhatsApp Cloud API webhook ingestion and confirmed replies
+- LYRA HealthOS healthcare copilot APIs for reports, patient history, SOAP
+  notes, translation, medications, reminders, dietetics, telemedicine, and
+  caregivers
 - SQLite development storage with repository boundaries for future PostgreSQL
 - Automated tests
 
@@ -140,6 +143,10 @@ https://ai.google.dev/gemini-api/docs/openai
 - `GET /v1/messages`
 - `POST /v1/messages/{id}/reply`
 - `GET/POST /v1/webhooks/whatsapp`
+- `GET/POST /v1/healthos/*`
+
+See [LYRA HealthOS](docs/HEALTHOS.md) for the healthcare architecture,
+database schema, frontend, migrations, and deployment settings.
 
 ## WhatsApp Cloud API
 
